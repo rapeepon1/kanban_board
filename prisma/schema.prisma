@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  binaryTargets   = ["rhel-openssl-1.0.x", "debian-openssl-1.1.x", "linux-musl", "windows", "rhel-openssl-3.0.x", "native"]
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// In schema.prisma
+
+model User {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  email           String         @unique
+  name            String?
+  avatarUrl       String?
+  hashedPassword  String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  //Relations
+  oauthAccounts   OauthAccount[]
+  
+  // Relationship with `Invite`
+  invites         Invite[]
+  
+  boardIds        String[]       @db.ObjectId
+  boards          Board[]        @relation("BoardMembers", fields: [boardIds], references: [id])
+}
+
+model Invite {
+  id              String      @id @default(auto()) @map("_id") @db.ObjectId
+  email           String
+  token           String      @unique
+  createdAt       DateTime    @default(now())
+  
+  // Relationship with Board
+  board           Board       @relation(fields: [boardId], references: [id])
+  boardId         String      @db.ObjectId
+
+  // Relationship with `User`
+  user            User        @relation(fields: [userId], references: [id])
+  userId          String      @db.ObjectId
+}
+
+// OauthAccount model remains the same
+model OauthAccount {
+  id              String      @id @default(auto()) @map("_id") @db.ObjectId
+  providerId      String
+  providerUserId  String
+  userId          String      @db.ObjectId
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, providerUserId])
+}
+// In schema.prisma
+
+model Board {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  name            String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  memberIds       String[]       @db.ObjectId
+  members         User[]         @relation("BoardMembers", fields: [memberIds], references: [id])
+  
+  // Board has many Columns
+  columns         Column[]
+
+  // Relationship with `Invite`
+  invites         Invite[]
+}
+
+model Column {
+  id              String      @id @default(auto()) @map("_id") @db.ObjectId
+  name            String
+  order           Float
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  boardId         String      @db.ObjectId
+  board           Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  
+  // Column has many Tasks
+  tasks           Task[]
+}
+
+// New Model
+model Task {
+  id              String      @id @default(auto()) @map("_id") @db.ObjectId
+  title           String
+  description     String?
+  order           Float
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  //Relations
+  columnId        String      @db.ObjectId
+  column          Column      @relation(fields: [columnId], references: [id], onDelete: Cascade)
+}
